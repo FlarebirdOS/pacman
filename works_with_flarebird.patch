@@ -1,0 +1,192 @@
+diff -Nuar pacman-7.0.0.orig/etc/makepkg.conf.d/flarebird-build-options.conf.in pacman-7.0.0/etc/makepkg.conf.d/flarebird-build-options.conf.in
+--- pacman-7.0.0.orig/etc/makepkg.conf.d/flarebird-build-options.conf.in	1970-01-01 08:00:00.000000000 +0800
++++ pacman-7.0.0/etc/makepkg.conf.d/flarebird-build-options.conf.in	2025-07-23 22:10:30.346355069 +0800
+@@ -0,0 +1,27 @@
++#########################################################################
++# CONFIGURE OPTIONS
++#########################################################################
++configure_options="--prefix=/usr --libdir=/usr/lib64 --build=${CHOST} --host=${CHOST}"
++
++#########################################################################
++# MESON CONFIGURE OPTIONS
++#########################################################################
++meson_options="meson setup flarebird-build  \
++           --prefix=/usr          \
++           --buildtype=release    \
++           --libdir=/usr/lib64"
++meson_build="meson compile -C flarebird-build"
++meson_install="meson install -C flarebird-build --destdir"
++
++#########################################################################
++# PICK
++#########################################################################
++_pick() {
++    local p=${1} f d; shift
++    for f; do
++        d=${srcdir}/${p}/${f#${pkgdir}/}
++        mkdir -p $(dirname ${d})
++        mv ${f} ${d}
++        rmdir -p --ignore-fail-on-non-empty $(dirname ${f})
++    done
++}
+diff -Nuar pacman-7.0.0.orig/etc/makepkg.conf.d/rust.conf.in pacman-7.0.0/etc/makepkg.conf.d/rust.conf.in
+--- pacman-7.0.0.orig/etc/makepkg.conf.d/rust.conf.in	2024-07-14 17:11:18.000000000 +0800
++++ pacman-7.0.0/etc/makepkg.conf.d/rust.conf.in	2025-07-23 22:10:30.347080628 +0800
+@@ -9,9 +9,9 @@
+ 
+ # Flags used for the Rust compiler, similar in spirit to CFLAGS. Read
+ # linkman:rustc[1] for more details on the available flags.
+-#RUSTFLAGS="-C opt-level=3"
++RUSTFLAGS="-C force-frame-pointers=yes"
+ 
+ # Additional compiler flags appended to `RUSTFLAGS` for use in debugging.
+ # Usually this would include: ``-C debuginfo=2''. Read linkman:rustc[1] for
+ # more details on the available flags.
+-#DEBUG_RUSTFLAGS="-C debuginfo=2"
++DEBUG_RUSTFLAGS="-C debuginfo=2"
+diff -Nuar pacman-7.0.0.orig/etc/makepkg.conf.in pacman-7.0.0/etc/makepkg.conf.in
+--- pacman-7.0.0.orig/etc/makepkg.conf.in	2024-07-14 17:11:18.000000000 +0800
++++ pacman-7.0.0/etc/makepkg.conf.in	2025-07-23 22:10:30.347188990 +0800
+@@ -38,12 +38,17 @@
+ 
+ #-- Compiler and Linker Flags
+ #CPPFLAGS=""
+-#CFLAGS="-O2 -pipe"
+-#CXXFLAGS="-O2 -pipe"
+-#LDFLAGS=""
+-#LTOFLAGS="-flto"
++CFLAGS="-march=x86-64 -mtune=generic -O2 -pipe -fno-plt -fexceptions \
++        -Wp,-D_FORTIFY_SOURCE=3 -Wformat -Werror=format-security \
++        -fstack-clash-protection -fcf-protection \
++        -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer"
++CXXFLAGS="$CFLAGS -Wp,-D_GLIBCXX_ASSERTIONS"
++LDFLAGS="-Wl,-O1 -Wl,--sort-common -Wl,--as-needed -Wl,-z,relro -Wl,-z,now \
++         -Wl,-z,pack-relative-relocs"
++LTOFLAGS="-flto=auto"
+ #-- Make Flags: change this for DistCC/SMP systems
+-#MAKEFLAGS="-j2"
++MAKEFLAGS=-j$(nproc)
++NINJAJOBS=-j$(nproc)
+ #-- Debugging flags
+ #DEBUG_CFLAGS="-g"
+ #DEBUG_CXXFLAGS="-g"
+@@ -90,10 +94,10 @@
+ #-- lto:        Add compile flags for building with link time optimization
+ #-- autodeps:   Automatically add depends/provides
+ #
+-OPTIONS=(strip docs libtool staticlibs emptydirs zipman purge !debug !lto !autodeps)
++OPTIONS=(strip docs !libtool !staticlibs emptydirs zipman purge !debug lto !autodeps)
+ 
+ #-- File integrity checks to use. Valid: ck, md5, sha1, sha224, sha256, sha384, sha512, b2
+-INTEGRITY_CHECK=(ck)
++INTEGRITY_CHECK=(sha256)
+ #-- Options to be used when stripping binaries. See `man strip' for details.
+ STRIP_BINARIES="@STRIP_BINARIES@"
+ #-- Options to be used when stripping shared libraries. See `man strip' for details.
+@@ -109,7 +113,7 @@
+ #-- Directory to store source code in for debug packages
+ DBGSRCDIR="/usr/src/debug"
+ #-- Prefix and directories for library autodeps
+-LIB_DIRS=('lib:usr/lib' 'lib32:usr/lib32')
++LIB_DIRS=('lib64:usr/lib64' 'lib32:usr/lib32')
+ 
+ #########################################################################
+ # PACKAGE OUTPUT
+@@ -156,4 +160,4 @@
+ #########################################################################
+ #
+ #-- Command used to run pacman as root, instead of trying sudo and su
+-PACMAN_AUTH=()
++# PACMAN_AUTH=()
+diff -Nuar pacman-7.0.0.orig/etc/pacman.conf.in pacman-7.0.0/etc/pacman.conf.in
+--- pacman-7.0.0.orig/etc/pacman.conf.in	2024-07-14 17:11:18.000000000 +0800
++++ pacman-7.0.0/etc/pacman.conf.in	2025-07-23 22:10:30.347618999 +0800
+@@ -30,17 +30,17 @@
+ 
+ # Misc options
+ #UseSyslog
+-#Color
++Color
+ #NoProgressBar
+ CheckSpace
+-#VerbosePkgLists
++VerbosePkgLists
+ ParallelDownloads = 5
+ #DownloadUser = alpm
+ #DisableSandbox
+ 
+ # PGP signature checking
+-#SigLevel = Optional
+-#LocalFileSigLevel = Optional
++SigLevel = Required DatabaseOptional
++LocalFileSigLevel = Optional
+ #RemoteFileSigLevel = Optional
+ 
+ #
+@@ -77,3 +77,24 @@
+ #[custom]
+ #SigLevel = Optional TrustAll
+ #Server = file:///home/packages
++
++[core]
++Include = /etc/pacman.d/mirrorlist
++
++[extra]
++Include = /etc/pacman.d/mirrorlist
++
++[perl]
++Include = /etc/pacman.d/mirrorlist
++
++[python]
++Include = /etc/pacman.d/mirrorlist
++
++[xorg]
++Include = /etc/pacman.d/mirrorlist
++
++[kde]
++Include = /etc/pacman.d/mirrorlist
++
++[multilib]
++Include = /etc/pacman.d/mirrorlist
+diff -Nuar pacman-7.0.0.orig/meson.build pacman-7.0.0/meson.build
+--- pacman-7.0.0.orig/meson.build	2024-07-14 17:11:18.000000000 +0800
++++ pacman-7.0.0/meson.build	2025-07-23 22:10:30.347757758 +0800
+@@ -423,6 +423,12 @@
+   install_dir : join_paths(SYSCONFDIR, 'makepkg.conf.d/'))
+ 
+ configure_file(
++  input : 'etc/makepkg.conf.d/flarebird-build-options.conf.in',
++  output : 'flarebird-build-options.conf',
++  configuration : substs,
++  install_dir : join_paths(SYSCONFDIR, 'makepkg.conf.d/'))
++
++configure_file(
+   input : 'etc/makepkg.conf.d/rust.conf.in',
+   output : 'rust.conf',
+   configuration : substs,
+diff -Nuar pacman-7.0.0.orig/scripts/libmakepkg/source/git.sh.in pacman-7.0.0/scripts/libmakepkg/source/git.sh.in
+--- pacman-7.0.0.orig/scripts/libmakepkg/source/git.sh.in	2024-07-14 17:11:18.000000000 +0800
++++ pacman-7.0.0/scripts/libmakepkg/source/git.sh.in	2025-07-23 22:14:14.369129987 +0800
+@@ -49,7 +49,7 @@
+ 
+ 	if [[ ! -d "$dir" ]] || dir_is_empty "$dir" ; then
+ 		msg2 "$(gettext "Cloning %s %s repo...")" "${repo}" "git"
+-		if ! git clone --origin=origin ---mirror "$url" "$dir"; then
++		if ! git clone --origin=origin --mirror "$url" "$dir"; then
+ 			error "$(gettext "Failure while downloading %s %s repo")" "${repo}" "git"
+ 			plainerr "$(gettext "Aborting...")"
+ 			exit 1
+diff -Nuar pacman-7.0.0.orig/scripts/makepkg.sh.in pacman-7.0.0/scripts/makepkg.sh.in
+--- pacman-7.0.0.orig/scripts/makepkg.sh.in	2024-07-14 17:11:18.000000000 +0800
++++ pacman-7.0.0/scripts/makepkg.sh.in	2025-07-23 22:10:30.348409647 +0800
+@@ -589,8 +589,8 @@
+ 	pkgarch=$(get_pkg_arch)
+ 	msg2 "$(gettext "Generating %s file...")" ".PKGINFO"
+ 	write_pkginfo > .PKGINFO
+-	msg2 "$(gettext "Generating %s file...")" ".BUILDINFO"
+-	write_buildinfo > .BUILDINFO
++	# msg2 "$(gettext "Generating %s file...")" ".BUILDINFO"
++	# write_buildinfo > .BUILDINFO
+ 
+ 	# check for changelog/install files
+ 	for i in 'changelog/.CHANGELOG' 'install/.INSTALL'; do
