@@ -1,6 +1,6 @@
 pkgname=pacman
 pkgver=7.0.0
-pkgrel=1
+pkgrel=2
 pkgdesc="A library-based package manager with dependency support"
 arch=('x86_64')
 url="https://www.archlinux.org/pacman/"
@@ -13,13 +13,17 @@ depends=(
     'gawk'
     'gettext'
     'glibc'
+    'gnupg'
+    'gpgme'
     'grep'
     'libarchive'
     'openssl'
     'systemd'
 )
 makedepends=(
+    'doxygen'
     'meson'
+    'python-asciidoc'
 )
 backup=(
     etc/pacman.conf
@@ -42,8 +46,8 @@ build() {
     cd ${pkgname}-${pkgver}
 
     local meson_args=(
-        -Ddoc=disabled
-        -Ddoxygen=disabled
+        -Ddoc=enabled
+        -Ddoxygen=enabled
         -Dscriptlet-shell=/usr/bin/bash
         -Dldconfig=/usr/sbin/ldconfig
         -Dpkg-ext=.pkg.tar.zst

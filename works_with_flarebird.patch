@@ -65,8 +65,8 @@ diff -Nuar pacman-7.0.0.orig/etc/makepkg.conf.in pacman-7.0.0/etc/makepkg.conf.i
 +LTOFLAGS="-flto=auto"
  #-- Make Flags: change this for DistCC/SMP systems
 -#MAKEFLAGS="-j2"
-+MAKEFLAGS=-j$(nproc)
-+NINJAJOBS=-j$(nproc)
++MAKEFLAGS="-j$(nproc)"
++NINJAJOBS="-j$(nproc)"
  #-- Debugging flags
  #DEBUG_CFLAGS="-g"
  #DEBUG_CXXFLAGS="-g"
