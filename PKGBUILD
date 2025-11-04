@@ -1,6 +1,6 @@
 pkgname=pacman
-pkgver=7.0.0
-pkgrel=2
+pkgver=7.1.0
+pkgrel=3
 pkgdesc="A library-based package manager with dependency support"
 arch=('x86_64')
 url="https://www.archlinux.org/pacman/"
@@ -22,6 +22,7 @@ depends=(
 )
 makedepends=(
     'doxygen'
+    'git'
     'meson'
     'python-asciidoc'
 )
@@ -31,19 +32,25 @@ backup=(
     etc/makepkg.conf.d/flarebird-build-options.conf
     etc/makepkg.conf.d/rust.conf
 )
-source=(https://gitlab.archlinux.org/pacman/pacman/-/releases/v${pkgver}/downloads/${pkgname}-${pkgver}.tar.xz
+source=(git+https://gitlab.archlinux.org/pacman/pacman#tag=v${pkgver}
     works_with_flarebird.patch)
-sha256sums=(61cbd445d1381b4b184bc7c4e2791f07a79f0f2807b7c600399d0d08e8cd28cf
-    4c73e04b4ad4df06cf638c324ff9fad63ab5607451eb1d9375a93c57adb1b843)
+sha256sums=(74cfd4b6d2b10c742f5a4a7cdaeffb01405ab897b11b80681a9063245113a308
+    3d7915eac72d4d8f6615b0af4b82ac7526620935de0f1867e2a5fc2814398861)
+
+pkgver() {
+    cd ${pkgname}
+
+    git describe --abbrev=7 --match 'v*' | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
+}
 
 prepare() {
-    cd ${pkgname}-${pkgver}
+    cd ${pkgname}
 
-    patch -Np1 -i ${srcdir}/works_with_flarebird.patch
+    git apply -3 ${srcdir}/works_with_flarebird.patch
 }
 
 build() {
-    cd ${pkgname}-${pkgver}
+    cd ${pkgname}
 
     local meson_args=(
         -Ddoc=enabled
@@ -59,17 +66,17 @@ build() {
 }
 
 package() {
-    cd ${pkgname}-${pkgver}
+    cd ${pkgname}
 
     ${meson_install} ${pkgdir}
 
     install -Dm644 /dev/stdin ${pkgdir}/etc/pacman.d/mirrorlist << "EOF"
 ##
 ## Flarebird Linux repository mirrorlist
-## Generated on 2025-08-29
+## Generated on 2025-11-04
 ##
 
-Server = http://172.17.5.214/Flarebird/$repo/os/$arch
+Server = file:///srv/packages/$repo/os/$arch
 Server = http://100.91.177.6/Packages/$repo/os/$arch
 EOF
 }
